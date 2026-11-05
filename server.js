@@ -1,3 +1,4 @@
+
 const express = require("express");
 const cors = require("cors");
 const mongoose = require("mongoose");
@@ -12,85 +13,91 @@ const Workload = require("./models/Workload");
 const Consultation = require("./models/Consultation");
 
 const {
-  authenticateToken,
-  requireOwner
+    authenticateToken,
+    requireOwner
 } = require("./middleware/auth");
 
 const app = express();
 
-
 // =====================================================
-// CORS
+// CORS CONFIGURATION
 // =====================================================
 
 const allowedOrigins = [
-  "http://localhost:5500",
-  "http://localhost:5501",
-  "http://127.0.0.1:5500",
-  "http://127.0.0.1:5501",
+    "http://localhost:5500",
+    "http://localhost:5501",
+    "http://127.0.0.1:5500",
+    "http://127.0.0.1:5501",
 
-  "https://curious-kitten-8b981e.netlify.app",
-  "https://kaleidoscopic-brioche-25e14d.netlify.app",
-  "https://ca-anil-raghuvanshi-website.netlify.app",
-  "https://clever-pithivier-dcc022.netlify.app"
+    "https://curious-kitten-8b981e.netlify.app",
+    "https://kaleidoscopic-brioche-25e14d.netlify.app",
+    "https://ca-anil-raghuvanshi-website.netlify.app",
+    "https://clever-pithivier-dcc022.netlify.app",
+    "https://comfy-praline-9d3616.netlify.app"
 ];
 
-app.use(
-  cors({
-    origin: allowedOrigins,
+app.use(cors({
+    origin: function (origin, callback) {
+
+        // Allow requests without an Origin header
+        // (for example, server-to-server requests).
+        if (!origin) {
+            return callback(null, true);
+        }
+
+        if (allowedOrigins.includes(origin)) {
+            return callback(null, true);
+        }
+
+        console.error("CORS BLOCKED ORIGIN:", origin);
+
+        return callback(
+            new Error("Origin not allowed by CORS")
+        );
+    },
+
     credentials: true,
+
     methods: [
-      "GET",
-      "POST",
-      "PUT",
-      "DELETE",
-      "OPTIONS"
+        "GET",
+        "POST",
+        "PUT",
+        "DELETE",
+        "OPTIONS"
     ],
+
     allowedHeaders: [
-      "Content-Type",
-      "Authorization"
+        "Content-Type",
+        "Authorization"
     ]
-  })
-);
+}));
 
+// Handle JSON and form data
+app.use(express.json({ limit: "10mb" }));
 
-// =====================================================
-// BODY PARSER
-// =====================================================
-
-app.use(express.json());
-
-app.use(
-  express.urlencoded({
+app.use(express.urlencoded({
     extended: true
-  })
-);
-
+}));
 
 // =====================================================
-// EMAIL CONFIGURATION - RESEND
+// RESEND EMAIL CONFIGURATION
 // =====================================================
 
 let resend = null;
 
 if (process.env.RESEND_API_KEY) {
 
-  resend = new Resend(
-    process.env.RESEND_API_KEY
-  );
+    resend = new Resend(
+        process.env.RESEND_API_KEY
+    );
 
-  console.log(
-    "Resend API configured successfully"
-  );
+    console.log("Resend API configured successfully");
 
 } else {
 
-  console.error(
-    "RESEND_API_KEY is missing"
-  );
+    console.error("RESEND_API_KEY is missing");
 
 }
-
 
 // =====================================================
 // HOME ROUTE
@@ -98,1623 +105,878 @@ if (process.env.RESEND_API_KEY) {
 
 app.get("/", (req, res) => {
 
-  res.json({
-
-    success: true,
-
-    message:
-      "CA Anil Raghuvanshi Backend is Running!"
-
-  });
+    res.status(200).json({
+        success: true,
+        message: "CA Anil Raghuvanshi Backend is Running!"
+    });
 
 });
 
+// =====================================================
+// HEALTH CHECK
+// =====================================================
+
+app.get("/api/health", (req, res) => {
+
+    res.status(200).json({
+        success: true,
+        server: "running",
+        database:
+            mongoose.connection.readyState === 1
+                ? "connected"
+                : "disconnected"
+    });
+
+});
 
 // =====================================================
 // LOGIN
 // =====================================================
 
-app.post(
-  "/api/auth/login",
-
-  async (req, res) => {
+app.post("/api/auth/login", async (req, res) => {
 
     try {
 
-      const {
-        username,
-        password
-      } = req.body;
+        const { username, password } = req.body;
 
+        if (!username || !password) {
 
-      if (!username || !password) {
-
-        return res.status(400).json({
-
-          message:
-            "Username and password are required"
-
-        });
-
-      }
-
-
-      const cleanUsername =
-        username
-          .trim()
-          .toLowerCase();
-
-
-      const user =
-        await User.findOne({
-
-          username:
-            cleanUsername
-
-        });
-
-
-      if (!user) {
-
-        return res.status(401).json({
-
-          message:
-            "Invalid username or password"
-
-        });
-
-      }
-
-
-      const passwordMatch =
-        await bcrypt.compare(
-
-          password,
-
-          user.password
-
-        );
-
-
-      if (!passwordMatch) {
-
-        return res.status(401).json({
-
-          message:
-            "Invalid username or password"
-
-        });
-
-      }
-
-
-      const token =
-        jwt.sign(
-
-          {
-
-            id:
-              user._id.toString(),
-
-            username:
-              user.username,
-
-            role:
-              user.role
-
-          },
-
-          process.env.JWT_SECRET,
-
-          {
-
-            expiresIn:
-              "8h"
-
-          }
-
-        );
-
-
-      return res.json({
-
-        token,
-
-        user: {
-
-          _id:
-            user._id,
-
-          name:
-            user.name,
-
-          username:
-            user.username,
-
-          role:
-            user.role
+            return res.status(400).json({
+                message: "Username and password are required"
+            });
 
         }
 
-      });
+        const cleanUsername = username.trim().toLowerCase();
 
-    } catch (error) {
-
-      console.error(
-        "LOGIN ERROR:",
-        error
-      );
-
-
-      return res.status(500).json({
-
-        message:
-          "Server error during login"
-
-      });
-
-    }
-
-  }
-);
-
-
-
-
-app.get(
-  "/api/auth/me",
-
-  authenticateToken,
-
-  async (req, res) => {
-
-    try {
-
-      const user =
-        await User.findById(
-
-          req.user.id
-
-        ).select("-password");
-
-
-      if (!user) {
-
-        return res.status(404).json({
-
-          message:
-            "User not found"
-
+        const user = await User.findOne({
+            username: cleanUsername
         });
 
-      }
-
-
-      return res.json(user);
-
-    } catch (error) {
-
-      console.error(
-        "AUTH ME ERROR:",
-        error
-      );
-
-
-      return res.status(500).json({
-
-        message:
-          "Server error"
-
-      });
-
-    }
-
-  }
-);
-
-
-
-
-app.get(
-  "/api/employees",
-
-  authenticateToken,
-
-  async (req, res) => {
-
-    try {
-
-      const employees =
-        await User.find({
-
-          role:
-            "employee"
-
-        })
-        .select("-password")
-        .sort({
-
-          createdAt:
-            -1
-
-        });
-
-
-      res.json(employees);
-
-    } catch (error) {
-
-      console.error(
-        "GET EMPLOYEES ERROR:",
-        error
-      );
-
-
-      res.status(500).json({
-
-        message:
-          "Failed to fetch employees"
-
-      });
-
-    }
-
-  }
-);
-
-
-
-
-app.post(
-  "/api/employees",
-
-  authenticateToken,
-
-  requireOwner,
-
-  async (req, res) => {
-
-    try {
-
-      const {
-        name,
-        username,
-        password
-      } = req.body;
-
-
-      if (
-        !name ||
-        !username ||
-        !password
-      ) {
-
-        return res.status(400).json({
-
-          message:
-            "Name, username and password are required"
-
-        });
-
-      }
-
-
-      const cleanUsername =
-        username
-          .trim()
-          .toLowerCase();
-
-
-      const existingUser =
-        await User.findOne({
-
-          username:
-            cleanUsername
-
-        });
-
-
-      if (existingUser) {
-
-        return res.status(409).json({
-
-          message:
-            "Username already exists"
-
-        });
-
-      }
-
-
-      const hashedPassword =
-        await bcrypt.hash(
-
-          password,
-
-          10
-
-        );
-
-
-      const employee =
-        await User.create({
-
-          name:
-            name.trim(),
-
-          username:
-            cleanUsername,
-
-          password:
-            hashedPassword,
-
-          role:
-            "employee"
-
-        });
-
-
-      res.status(201).json({
-
-        message:
-          "Employee created successfully",
-
-        employee: {
-
-          _id:
-            employee._id,
-
-          name:
-            employee.name,
-
-          username:
-            employee.username,
-
-          role:
-            employee.role
+        if (!user) {
+
+            return res.status(401).json({
+                message: "Invalid username or password"
+            });
 
         }
 
-      });
+        const passwordMatch = await bcrypt.compare(
+            password,
+            user.password
+        );
+
+        if (!passwordMatch) {
+
+            return res.status(401).json({
+                message: "Invalid username or password"
+            });
+
+        }
+
+        if (!process.env.JWT_SECRET) {
+            throw new Error("JWT_SECRET is missing");
+        }
+
+        const token = jwt.sign(
+            {
+                id: user._id.toString(),
+                username: user.username,
+                role: user.role
+            },
+            process.env.JWT_SECRET,
+            {
+                expiresIn: "8h"
+            }
+        );
+
+        return res.status(200).json({
+
+            token,
+
+            user: {
+                _id: user._id,
+                name: user.name,
+                username: user.username,
+                role: user.role
+            }
+
+        });
 
     } catch (error) {
 
-      console.error(
-        "CREATE EMPLOYEE ERROR:",
-        error
-      );
+        console.error("LOGIN ERROR:", error);
 
-
-      res.status(500).json({
-
-        message:
-          "Failed to create employee"
-
-      });
+        return res.status(500).json({
+            message: "Server error during login"
+        });
 
     }
 
-  }
-);
+});
 
-
-
+// =====================================================
+// AUTHENTICATED USER
+// =====================================================
 
 app.get(
-  "/api/workload",
+    "/api/auth/me",
+    authenticateToken,
+    async (req, res) => {
 
-  authenticateToken,
+        try {
 
-  async (req, res) => {
+            const user = await User.findById(
+                req.user.id
+            ).select("-password");
 
-    try {
+            if (!user) {
 
-      const workloads =
-        await Workload.find()
-        .sort({
+                return res.status(404).json({
+                    message: "User not found"
+                });
 
-          createdAt:
-            -1
+            }
 
-        });
+            return res.json(user);
 
+        } catch (error) {
 
-      res.json(workloads);
+            console.error("AUTH ME ERROR:", error);
 
-    } catch (error) {
+            return res.status(500).json({
+                message: "Server error"
+            });
 
-      console.error(
-        "GET WORKLOAD ERROR:",
-        error
-      );
-
-
-      res.status(500).json({
-
-        message:
-          "Failed to fetch workload"
-
-      });
+        }
 
     }
-
-  }
 );
 
+// =====================================================
+// GET EMPLOYEES
+// =====================================================
 
+app.get(
+    "/api/employees",
+    authenticateToken,
+    async (req, res) => {
 
+        try {
+
+            const employees = await User.find({
+                role: "employee"
+            })
+                .select("-password")
+                .sort({ createdAt: -1 });
+
+            return res.json(employees);
+
+        } catch (error) {
+
+            console.error("GET EMPLOYEES ERROR:", error);
+
+            return res.status(500).json({
+                message: "Failed to fetch employees"
+            });
+
+        }
+
+    }
+);
+
+// =====================================================
+// CREATE EMPLOYEE
+// =====================================================
 
 app.post(
-  "/api/workload",
+    "/api/employees",
+    authenticateToken,
+    requireOwner,
+    async (req, res) => {
 
-  authenticateToken,
+        try {
 
-  requireOwner,
+            const { name, username, password } = req.body;
 
-  async (req, res) => {
+            if (!name || !username || !password) {
 
-    try {
+                return res.status(400).json({
+                    message: "Name, username and password are required"
+                });
 
-      const {
-        employeeId,
-        task,
-        priority,
-        deadline,
-        status
-      } = req.body;
+            }
 
+            const cleanUsername = username.trim().toLowerCase();
 
-      if (
-        !employeeId ||
-        !task ||
-        !priority ||
-        !deadline
-      ) {
+            const existingUser = await User.findOne({
+                username: cleanUsername
+            });
 
-        return res.status(400).json({
+            if (existingUser) {
 
-          message:
-            "Employee, task, priority and deadline are required"
+                return res.status(409).json({
+                    message: "Username already exists"
+                });
 
-        });
+            }
 
-      }
+            const hashedPassword = await bcrypt.hash(
+                password,
+                10
+            );
 
+            const employee = await User.create({
 
-      if (
-        !mongoose.Types.ObjectId.isValid(
-          employeeId
-        )
-      ) {
+                name: name.trim(),
+                username: cleanUsername,
+                password: hashedPassword,
+                role: "employee"
 
-        return res.status(400).json({
+            });
 
-          message:
-            "Invalid employee ID"
+            return res.status(201).json({
 
-        });
+                message: "Employee created successfully",
 
-      }
+                employee: {
+                    _id: employee._id,
+                    name: employee.name,
+                    username: employee.username,
+                    role: employee.role
+                }
 
+            });
 
-      const employee =
-        await User.findOne({
+        } catch (error) {
 
-          _id:
-            employeeId,
+            console.error("CREATE EMPLOYEE ERROR:", error);
 
-          role:
-            "employee"
+            return res.status(500).json({
+                message: "Failed to create employee"
+            });
 
-        });
-
-
-      if (!employee) {
-
-        return res.status(404).json({
-
-          message:
-            "Employee not found"
-
-        });
-
-      }
-
-
-      const workload =
-        await Workload.create({
-
-          employeeId:
-            employeeId,
-
-          employeeName:
-            employee.name,
-
-          task:
-            task.trim(),
-
-          priority:
-            priority,
-
-          deadline:
-            deadline,
-
-          status:
-            status || "Pending"
-
-        });
-
-
-      return res.status(201).json({
-
-        message:
-          "Work assigned successfully",
-
-        workload
-
-      });
-
-    } catch (error) {
-
-      console.error(
-        "CREATE WORKLOAD ERROR:",
-        error
-      );
-
-
-      return res.status(500).json({
-
-        message:
-          "Failed to assign work",
-
-        error:
-          error.message
-
-      });
+        }
 
     }
-
-  }
 );
 
+// =====================================================
+// GET WORKLOADS
+// =====================================================
 
+app.get(
+    "/api/workload",
+    authenticateToken,
+    async (req, res) => {
+
+        try {
+
+            const workloads = await Workload.find()
+                .sort({ createdAt: -1 });
+
+            return res.json(workloads);
+
+        } catch (error) {
+
+            console.error("GET WORKLOAD ERROR:", error);
+
+            return res.status(500).json({
+                message: "Failed to fetch workload"
+            });
+
+        }
+
+    }
+);
+
+// =====================================================
+// CREATE WORKLOAD
+// =====================================================
+
+app.post(
+    "/api/workload",
+    authenticateToken,
+    requireOwner,
+    async (req, res) => {
+
+        try {
+
+            const {
+                employeeId,
+                task,
+                priority,
+                deadline,
+                status
+            } = req.body;
+
+            if (!employeeId || !task || !priority || !deadline) {
+
+                return res.status(400).json({
+                    message: "Employee, task, priority and deadline are required"
+                });
+
+            }
+
+            if (!mongoose.Types.ObjectId.isValid(employeeId)) {
+
+                return res.status(400).json({
+                    message: "Invalid employee ID"
+                });
+
+            }
+
+            const employee = await User.findOne({
+                _id: employeeId,
+                role: "employee"
+            });
+
+            if (!employee) {
+
+                return res.status(404).json({
+                    message: "Employee not found"
+                });
+
+            }
+
+            const workload = await Workload.create({
+
+                employeeId: employeeId,
+                employeeName: employee.name,
+                task: task.trim(),
+                priority: priority,
+                deadline: deadline,
+                status: status || "Pending"
+
+            });
+
+            return res.status(201).json({
+
+                message: "Work assigned successfully",
+                workload
+
+            });
+
+        } catch (error) {
+
+            console.error("CREATE WORKLOAD ERROR:", error);
+
+            return res.status(500).json({
+                message: "Failed to assign work",
+                error: error.message
+            });
+
+        }
+
+    }
+);
+
+// =====================================================
+// UPDATE WORKLOAD
+// =====================================================
 
 app.put(
-  "/api/workload/:id",
+    "/api/workload/:id",
+    authenticateToken,
+    requireOwner,
+    async (req, res) => {
 
-  authenticateToken,
+        try {
 
-  requireOwner,
+            const workloadId = req.params.id;
 
-  async (req, res) => {
+            if (!mongoose.Types.ObjectId.isValid(workloadId)) {
 
-    try {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid workload ID."
+                });
 
+            }
 
-      const workloadId =
-        req.params.id;
+            const {
+                employeeId,
+                task,
+                priority,
+                deadline,
+                status
+            } = req.body;
 
+            if (!task || !task.trim()) {
 
+                return res.status(400).json({
+                    success: false,
+                    message: "Task is required."
+                });
 
+            }
 
-      if (
-        !mongoose.Types.ObjectId.isValid(
-          workloadId
-        )
-      ) {
+            if (!employeeId) {
 
-        return res.status(400).json({
+                return res.status(400).json({
+                    success: false,
+                    message: "Employee is required."
+                });
 
-          success:
-            false,
+            }
 
-          message:
-            "Invalid workload ID."
+            if (!mongoose.Types.ObjectId.isValid(employeeId)) {
 
-        });
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid employee ID."
+                });
 
-      }
+            }
 
+            const employee = await User.findOne({
+                _id: employeeId,
+                role: "employee"
+            });
 
-      
+            if (!employee) {
 
-      const {
-        employeeId,
-        task,
-        priority,
-        deadline,
-        status
-      } = req.body;
+                return res.status(404).json({
+                    success: false,
+                    message: "Employee not found."
+                });
 
+            }
 
-      console.log(
-        "================================="
-      );
+            const updatedWorkload =
+                await Workload.findByIdAndUpdate(
+                    workloadId,
+                    {
+                        employeeId: employee._id,
+                        employeeName: employee.name,
+                        task: task.trim(),
+                        priority: priority || "Medium",
+                        deadline: deadline || "",
+                        status: status || "Pending"
+                    },
+                    {
+                        new: true,
+                        runValidators: true
+                    }
+                );
 
-      console.log(
-        "UPDATE WORKLOAD REQUEST"
-      );
+            if (!updatedWorkload) {
 
-      console.log(
-        "Workload ID:",
-        workloadId
-      );
+                return res.status(404).json({
+                    success: false,
+                    message: "Workload not found."
+                });
 
-      console.log(
-        "Employee ID:",
-        employeeId
-      );
+            }
 
-      console.log(
-        "Task:",
-        task
-      );
+            console.log("WORKLOAD UPDATED SUCCESSFULLY");
 
-      console.log(
-        "Priority:",
-        priority
-      );
+            return res.json({
 
-      console.log(
-        "Deadline:",
-        deadline
-      );
+                success: true,
+                message: "Workload updated successfully.",
+                workload: updatedWorkload
 
-      console.log(
-        "Status:",
-        status
-      );
+            });
 
-      console.log(
-        "================================="
-      );
+        } catch (error) {
 
+            console.error("UPDATE WORKLOAD ERROR:", error);
 
-      // -----------------------------------------------
-      // VALIDATE TASK
-      // -----------------------------------------------
+            return res.status(500).json({
 
-      if (
-        !task ||
-        !task.trim()
-      ) {
+                success: false,
+                message: "Failed to update workload.",
+                error: error.message
 
-        return res.status(400).json({
+            });
 
-          success:
-            false,
-
-          message:
-            "Task is required."
-
-        });
-
-      }
-
-
-      
-
-      if (!employeeId) {
-
-        return res.status(400).json({
-
-          success:
-            false,
-
-          message:
-            "Employee is required."
-
-        });
-
-      }
-
-
-      if (
-        !mongoose.Types.ObjectId.isValid(
-          employeeId
-        )
-      ) {
-
-        return res.status(400).json({
-
-          success:
-            false,
-
-          message:
-            "Invalid employee ID."
-
-        });
-
-      }
-
-
-     
-
-      const employee =
-        await User.findOne({
-
-          _id:
-            employeeId,
-
-          role:
-            "employee"
-
-        });
-
-
-      if (!employee) {
-
-        return res.status(404).json({
-
-          success:
-            false,
-
-          message:
-            "Employee not found."
-
-        });
-
-      }
-
-
-
-
-      const updatedWorkload =
-        await Workload.findByIdAndUpdate(
-
-          workloadId,
-
-          {
-
-            employeeId:
-              employee._id,
-
-            employeeName:
-              employee.name,
-
-            task:
-              task.trim(),
-
-            priority:
-              priority || "Medium",
-
-            deadline:
-              deadline || "",
-
-            status:
-              status || "Pending"
-
-          },
-
-          {
-
-            new:
-              true,
-
-            runValidators:
-              true
-
-          }
-
-        );
-
-
-
-
-      if (!updatedWorkload) {
-
-        return res.status(404).json({
-
-          success:
-            false,
-
-          message:
-            "Workload not found."
-
-        });
-
-      }
-
-
-      console.log(
-        "WORKLOAD UPDATED SUCCESSFULLY"
-      );
-
-      console.log(
-        updatedWorkload
-      );
-
-
-      return res.json({
-
-        success:
-          true,
-
-        message:
-          "Workload updated successfully.",
-
-        workload:
-          updatedWorkload
-
-      });
-
-    } catch (error) {
-
-
-
-      console.error(
-        "================================="
-      );
-
-      console.error(
-        "UPDATE WORKLOAD ERROR"
-      );
-
-      console.error(
-        "ERROR NAME:",
-        error.name
-      );
-
-      console.error(
-        "ERROR MESSAGE:",
-        error.message
-      );
-
-      console.error(
-        "FULL ERROR:",
-        error
-      );
-
-      console.error(
-        "================================="
-      );
-
-
-      return res.status(500).json({
-
-        success:
-          false,
-
-        message:
-          "Failed to update workload.",
-
-        error:
-          error.message
-
-      });
+        }
 
     }
-
-  }
 );
 
-
-
+// =====================================================
+// DELETE WORKLOAD
+// =====================================================
 
 app.delete(
-  "/api/workload/:id",
+    "/api/workload/:id",
+    authenticateToken,
+    requireOwner,
+    async (req, res) => {
 
-  authenticateToken,
+        try {
 
-  requireOwner,
+            const workloadId = req.params.id;
 
-  async (req, res) => {
+            if (!mongoose.Types.ObjectId.isValid(workloadId)) {
 
-    try {
+                return res.status(400).json({
+                    message: "Invalid workload ID."
+                });
 
-      const workloadId =
-        req.params.id;
+            }
 
+            const deletedWorkload =
+                await Workload.findByIdAndDelete(workloadId);
 
-      if (
-        !mongoose.Types.ObjectId.isValid(
-          workloadId
-        )
-      ) {
+            if (!deletedWorkload) {
 
-        return res.status(400).json({
+                return res.status(404).json({
+                    message: "Workload not found."
+                });
 
-          message:
-            "Invalid workload ID."
+            }
 
-        });
+            return res.json({
+                message: "Workload deleted successfully."
+            });
 
-      }
+        } catch (error) {
 
+            console.error("DELETE WORKLOAD ERROR:", error);
 
-      const deletedWorkload =
-        await Workload.findByIdAndDelete(
-          workloadId
-        );
+            return res.status(500).json({
+                message: "Failed to delete workload."
+            });
 
-
-      if (!deletedWorkload) {
-
-        return res.status(404).json({
-
-          message:
-            "Workload not found."
-
-        });
-
-      }
-
-
-      return res.json({
-
-        message:
-          "Workload deleted successfully."
-
-      });
-
-    } catch (error) {
-
-      console.error(
-        "DELETE WORKLOAD ERROR:",
-        error
-      );
-
-
-      return res.status(500).json({
-
-        message:
-          "Failed to delete workload."
-
-      });
+        }
 
     }
-
-  }
 );
 
+// =====================================================
+// CREATE CONSULTATION + SEND EMAIL
+// =====================================================
 
-
-app.post(
-  "/api/consultations",
-
-  async (req, res) => {
+app.post("/api/consultations", async (req, res) => {
 
     try {
 
-      console.log(
-        "================================="
-      );
+        console.log("CONSULTATION REQUEST RECEIVED");
 
-      console.log(
-        "CONSULTATION REQUEST RECEIVED"
-      );
+        const {
+            name,
+            email,
+            phone,
+            service,
+            message
+        } = req.body;
 
-      console.log(
-        "================================="
-      );
+        if (!name || !email || !phone || !service) {
 
+            return res.status(400).json({
 
-      const {
-        name,
-        email,
-        phone,
-        service,
-        message
-      } = req.body;
+                success: false,
+                message: "Name, email, phone and service are required"
 
+            });
 
-      console.log(
-        "Form data received:",
-        {
-          name,
-          email,
-          phone,
-          service
         }
-      );
 
+        const consultation = await Consultation.create({
 
+            name: name.trim(),
+            email: email.trim(),
+            phone: phone.trim(),
+            service: service.trim(),
+            message: message ? message.trim() : ""
 
-
-      if (
-        !name ||
-        !email ||
-        !phone ||
-        !service
-      ) {
+        });
 
         console.log(
-          "CONSULTATION VALIDATION FAILED"
+            "CONSULTATION SAVED:",
+            consultation._id.toString()
         );
 
+        if (!resend) {
 
-        return res.status(400).json({
+            console.error("RESEND_API_KEY IS MISSING");
 
-          success:
-            false,
+            return res.status(500).json({
 
-          message:
-            "Name, email, phone and service are required"
+                success: false,
+                message: "Consultation saved, but Resend is not configured"
+
+            });
+
+        }
+
+        if (!process.env.EMAIL_FROM || !process.env.EMAIL_TO) {
+
+            console.error("EMAIL_FROM OR EMAIL_TO IS MISSING");
+
+            return res.status(500).json({
+
+                success: false,
+                message: "Consultation saved, but email configuration is missing"
+
+            });
+
+        }
+
+        const escapeHtml = (value = "") => String(value)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+
+        const result = await resend.emails.send({
+
+            from: process.env.EMAIL_FROM,
+            to: [process.env.EMAIL_TO],
+            replyTo: email.trim(),
+
+            subject: "New Consultation Request - CA Anil Raghuvanshi",
+
+            html: `
+                <div style="
+                    font-family: Arial, sans-serif;
+                    line-height: 1.6;
+                    max-width: 600px;
+                    margin: auto;
+                    padding: 20px;
+                    border: 1px solid #ddd;
+                    border-radius: 10px;
+                ">
+                    <h2 style="color: #0b315d;">
+                        New Consultation Request
+                    </h2>
+
+                    <p>
+                        A new consultation request has been received
+                        from the CA Anil Raghuvanshi website.
+                    </p>
+
+                    <hr>
+
+                    <p><strong>Name:</strong> ${escapeHtml(name.trim())}</p>
+                    <p><strong>Email:</strong> ${escapeHtml(email.trim())}</p>
+                    <p><strong>Phone:</strong> ${escapeHtml(phone.trim())}</p>
+                    <p><strong>Service:</strong> ${escapeHtml(service.trim())}</p>
+                    <p><strong>Message:</strong> ${
+                        escapeHtml(message ? message.trim() : "No message provided")
+                    }</p>
+
+                    <hr>
+
+                    <p>
+                        This email was generated from the
+                        CA Anil Raghuvanshi website.
+                    </p>
+                </div>
+            `
 
         });
 
-      }
+        console.log("RESEND RESPONSE:", result);
 
+        if (result.error) {
 
+            console.error("RESEND EMAIL FAILED:", result.error);
 
-      const consultation =
-        await Consultation.create({
+            return res.status(500).json({
 
-          name:
-            name.trim(),
+                success: false,
+                message: "Consultation saved, but email could not be sent",
+                emailError: result.error
 
-          email:
-            email.trim(),
+            });
 
-          phone:
-            phone.trim(),
+        }
 
-          service:
-            service.trim(),
+        console.log(
+            "CONSULTATION EMAIL SENT:",
+            result.data?.id
+        );
 
-          message:
-            message
-              ? message.trim()
-              : ""
+        return res.status(201).json({
+
+            success: true,
+            message: "Consultation submitted and email sent successfully",
+            consultation,
+            emailId: result.data?.id
 
         });
-
-
-      console.log(
-        "CONSULTATION SAVED:",
-        consultation._id.toString()
-      );
-
-
-
-
-      console.log(
-        "================================="
-      );
-
-      console.log(
-        "EMAIL CONFIGURATION CHECK"
-      );
-
-      console.log(
-        "Resend available:",
-        !!resend
-      );
-
-      console.log(
-        "EMAIL_FROM:",
-        process.env.EMAIL_FROM || "MISSING"
-      );
-
-      console.log(
-        "EMAIL_TO:",
-        process.env.EMAIL_TO || "MISSING"
-      );
-
-      console.log(
-        "================================="
-      );
-
-
-
-
-      if (!resend) {
-
-        console.error(
-          "RESEND_API_KEY IS MISSING"
-        );
-
-
-        return res.status(500).json({
-
-          success:
-            false,
-
-          message:
-            "Consultation saved, but Resend is not configured"
-
-        });
-
-      }
-
-
-      if (!process.env.EMAIL_FROM) {
-
-        console.error(
-          "EMAIL_FROM IS MISSING"
-        );
-
-
-        return res.status(500).json({
-
-          success:
-            false,
-
-          message:
-            "Consultation saved, but EMAIL_FROM is missing"
-
-        });
-
-      }
-
-
-      if (!process.env.EMAIL_TO) {
-
-        console.error(
-          "EMAIL_TO IS MISSING"
-        );
-
-
-        return res.status(500).json({
-
-          success:
-            false,
-
-          message:
-            "Consultation saved, but EMAIL_TO is missing"
-
-        });
-
-      }
-
-
-
-
-      console.log(
-        "STARTING EMAIL SEND..."
-      );
-
-
-      const result =
-        await resend.emails.send({
-
-          from:
-            process.env.EMAIL_FROM,
-
-          to: [
-            process.env.EMAIL_TO
-          ],
-
-          replyTo:
-            email.trim(),
-
-          subject:
-            "New Consultation Request - CA Anil Raghuvanshi",
-
-          html: `
-
-            <div
-              style="
-                font-family: Arial, sans-serif;
-                line-height: 1.6;
-                max-width: 600px;
-                margin: auto;
-                padding: 20px;
-                border: 1px solid #ddd;
-                border-radius: 10px;
-              "
-            >
-
-              <h2
-                style="
-                  color: #0b315d;
-                "
-              >
-                New Consultation Request
-              </h2>
-
-              <p>
-                A new consultation request
-                has been received from the
-                CA Anil Raghuvanshi website.
-              </p>
-
-              <hr>
-
-              <p>
-                <strong>Name:</strong>
-                ${name.trim()}
-              </p>
-
-              <p>
-                <strong>Email:</strong>
-                ${email.trim()}
-              </p>
-
-              <p>
-                <strong>Phone:</strong>
-                ${phone.trim()}
-              </p>
-
-              <p>
-                <strong>Service:</strong>
-                ${service.trim()}
-              </p>
-
-              <p>
-                <strong>Message:</strong>
-                ${
-                  message
-                    ? message.trim()
-                    : "No message provided"
-                }
-              </p>
-
-              <hr>
-
-              <p>
-                This email was generated
-                from the CA Anil Raghuvanshi
-                website.
-              </p>
-
-            </div>
-
-          `
-
-        });
-
-
-      console.log(
-        "RESEND RESPONSE:",
-        result
-      );
-
-
-
-
-      if (result.error) {
-
-        console.error(
-          "================================="
-        );
-
-        console.error(
-          "RESEND EMAIL FAILED"
-        );
-
-        console.error(
-          "ERROR:",
-          result.error
-        );
-
-        console.error(
-          "================================="
-        );
-
-
-        return res.status(500).json({
-
-          success:
-            false,
-
-          message:
-            "Consultation saved, but email could not be sent",
-
-          emailError:
-            result.error
-
-        });
-
-      }
-
-
-      
-      console.log(
-        "================================="
-      );
-
-      console.log(
-        "CONSULTATION EMAIL SENT SUCCESSFULLY"
-      );
-
-      console.log(
-        "MESSAGE ID:",
-        result.data?.id
-      );
-
-      console.log(
-        "================================="
-      );
-
-
-
-
-      return res.status(201).json({
-
-        success:
-          true,
-
-        message:
-          "Consultation submitted and email sent successfully",
-
-        consultation,
-
-        emailId:
-          result.data?.id
-
-      });
 
     } catch (error) {
 
-      console.error(
-        "================================="
-      );
+        console.error("CONSULTATION / EMAIL ERROR:", error);
 
-      console.error(
-        "CONSULTATION / EMAIL ERROR"
-      );
+        return res.status(500).json({
 
-      console.error(
-        "ERROR NAME:",
-        error.name
-      );
+            success: false,
+            message: "Consultation saved, but email sending failed",
+            error: error.message
 
-      console.error(
-        "ERROR MESSAGE:",
-        error.message
-      );
-
-      console.error(
-        "FULL ERROR:",
-        error
-      );
-
-      console.error(
-        "================================="
-      );
-
-
-      return res.status(500).json({
-
-        success:
-          false,
-
-        message:
-          "Consultation saved, but email sending failed",
-
-        error:
-          error.message
-
-      });
+        });
 
     }
 
-  }
-);
+});
 
-
-
+// =====================================================
+// GET CONSULTATIONS
+// =====================================================
 
 app.get(
-  "/api/consultations",
+    "/api/consultations",
+    authenticateToken,
+    requireOwner,
+    async (req, res) => {
 
-  authenticateToken,
+        try {
 
-  requireOwner,
+            const consultations = await Consultation.find()
+                .sort({ createdAt: -1 });
 
-  async (req, res) => {
+            return res.json(consultations);
 
-    try {
+        } catch (error) {
 
-      const consultations =
-        await Consultation.find()
-        .sort({
+            console.error("GET CONSULTATIONS ERROR:", error);
 
-          createdAt:
-            -1
+            return res.status(500).json({
+                message: "Failed to fetch consultations"
+            });
 
-        });
-
-
-      res.json(consultations);
-
-    } catch (error) {
-
-      console.error(
-        "GET CONSULTATIONS ERROR:",
-        error
-      );
-
-
-      res.status(500).json({
-
-        message:
-          "Failed to fetch consultations"
-
-      });
+        }
 
     }
-
-  }
 );
 
-
-
+// =====================================================
+// UPDATE CONSULTATION
+// =====================================================
 
 app.put(
-  "/api/consultations/:id",
+    "/api/consultations/:id",
+    authenticateToken,
+    requireOwner,
+    async (req, res) => {
 
-  authenticateToken,
+        try {
 
-  requireOwner,
+            const { status } = req.body;
 
-  async (req, res) => {
+            const consultation =
+                await Consultation.findByIdAndUpdate(
+                    req.params.id,
+                    { status },
+                    {
+                        new: true,
+                        runValidators: true
+                    }
+                );
 
-    try {
+            if (!consultation) {
 
-      const {
-        status
-      } = req.body;
+                return res.status(404).json({
+                    message: "Consultation not found"
+                });
 
+            }
 
-      const consultation =
-        await Consultation.findByIdAndUpdate(
+            return res.json({
 
-          req.params.id,
+                message: "Consultation updated successfully",
+                consultation
 
-          {
+            });
 
-            status
+        } catch (error) {
 
-          },
+            console.error("UPDATE CONSULTATION ERROR:", error);
 
-          {
+            return res.status(500).json({
+                message: "Failed to update consultation"
+            });
 
-            new:
-              true,
+        }
 
-            runValidators:
-              true
+    }
+);
 
-          }
+// =====================================================
+// GLOBAL ERROR HANDLER
+// =====================================================
 
-        );
+app.use((error, req, res, next) => {
 
+    console.error("SERVER ERROR:", error.message);
 
-      if (!consultation) {
+    if (error.message === "Origin not allowed by CORS") {
 
-        return res.status(404).json({
-
-          message:
-            "Consultation not found"
-
+        return res.status(403).json({
+            success: false,
+            message: "CORS origin not allowed"
         });
-
-      }
-
-
-      res.json({
-
-        message:
-          "Consultation updated successfully",
-
-        consultation
-
-      });
-
-    } catch (error) {
-
-      console.error(
-        "UPDATE CONSULTATION ERROR:",
-        error
-      );
-
-
-      res.status(500).json({
-
-        message:
-          "Failed to update consultation"
-
-      });
 
     }
 
-  }
-);
+    return res.status(500).json({
+        success: false,
+        message: "Internal server error"
+    });
 
+});
 
+// =====================================================
+// START SERVER
+// =====================================================
 
-
-const PORT =
-  process.env.PORT || 5000;
-
+const PORT = process.env.PORT || 5000;
 
 async function startServer() {
 
-  try {
+    try {
 
-    console.log(
-      "================================="
-    );
+        console.log("=================================");
+        console.log("Connecting to MongoDB...");
+        console.log("=================================");
 
-    console.log(
-      "Connecting to MongoDB..."
-    );
+        if (!process.env.MONGO_URI) {
 
-    console.log(
-      "================================="
-    );
+            console.error("MONGO_URI is missing");
+            process.exit(1);
 
-    if (!process.env.MONGO_URI) {
+        }
 
-      console.error(
-        "MONGO_URI is missing in .env"
-      );
+        if (!process.env.JWT_SECRET) {
 
-      process.exit(1);
+            console.error("JWT_SECRET is missing");
+            process.exit(1);
+
+        }
+
+        await mongoose.connect(process.env.MONGO_URI);
+
+        console.log("MongoDB Connected Successfully");
+
+        app.listen(
+            PORT,
+            "0.0.0.0",
+            () => {
+
+                console.log("=================================");
+                console.log(`Server running on port ${PORT}`);
+                console.log("=================================");
+
+            }
+        );
+
+    } catch (error) {
+
+        console.error("MONGODB CONNECTION FAILED");
+        console.error("ERROR NAME:", error.name);
+        console.error("ERROR MESSAGE:", error.message);
+
+        process.exit(1);
 
     }
-
-    if (!process.env.JWT_SECRET) {
-
-      console.error(
-        "JWT_SECRET is missing in .env"
-      );
-
-      process.exit(1);
-
-    }
-
-    await mongoose.connect(
-      process.env.MONGO_URI
-    );
-
-
-    console.log(
-      "MongoDB Connected Successfully"
-    );
-
-    app.listen(
-
-      PORT,
-
-      "0.0.0.0",
-
-      () => {
-
-        console.log(
-          "================================="
-        );
-
-        console.log(
-          `Server running on http://localhost:${PORT}`
-        );
-
-        console.log(
-          "================================="
-        );
-
-      }
-
-    );
-
-  } catch (error) {
-
-    console.error(
-      "================================="
-    );
-
-    console.error(
-      "MONGODB CONNECTION FAILED"
-    );
-
-    console.error(
-      "NAME:",
-      error.name
-    );
-
-    console.error(
-      "MESSAGE:",
-      error.message
-    );
-
-    console.error(
-      "================================="
-    );
-    process.exit(1);
-
-  }
 
 }
+
 startServer();
