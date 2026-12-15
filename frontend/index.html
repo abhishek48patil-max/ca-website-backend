@@ -1,0 +1,528 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>PDF to Excel Converter</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
+}
+
+body {
+    background: #f7f9fc;
+    min-height: 100vh;
+    color: #263238;
+}
+
+.container {
+    max-width: 900px;
+    margin: auto;
+    padding: 35px 20px;
+}
+
+header {
+    text-align: center;
+    margin-bottom: 40px;
+}
+
+.logo {
+    font-size: 28px;
+    font-weight: 800;
+    color: #168a55;
+}
+
+.logo span {
+    color: #dba928;
+}
+
+header p {
+    margin-top: 10px;
+    color: #718096;
+}
+
+.converter-card {
+    background: white;
+    padding: 45px 35px;
+    border-radius: 14px;
+    box-shadow: 0 8px 35px rgba(0,0,0,0.06);
+    text-align: center;
+}
+
+.icon {
+    font-size: 45px;
+    margin-bottom: 15px;
+}
+
+h1 {
+    font-size: 29px;
+    margin-bottom: 12px;
+}
+
+.subtitle {
+    color: #718096;
+    line-height: 1.6;
+    margin-bottom: 30px;
+}
+
+.upload-area {
+    border: 2px dashed #a9cdbb;
+    background: #f8fcf9;
+    border-radius: 12px;
+    padding: 40px 15px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.upload-area:hover,
+.upload-area.dragover {
+    background: #e9f7ef;
+    border-color: #168a55;
+}
+
+.upload-area input {
+    display: none;
+}
+
+.upload-icon {
+    font-size: 40px;
+    margin-bottom: 15px;
+}
+
+.upload-area h3 {
+    font-size: 18px;
+    margin-bottom: 12px;
+}
+
+.upload-area p {
+    color: #718096;
+    margin-bottom: 15px;
+}
+
+.browse-btn {
+    display: inline-block;
+    background: #168a55;
+    color: white;
+    padding: 12px 25px;
+    border-radius: 6px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.file-limit {
+    font-size: 12px;
+    margin-top: 18px;
+}
+
+.file-info {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #f0f7f3;
+    padding: 14px;
+    margin-top: 20px;
+    border-radius: 7px;
+    gap: 10px;
+}
+
+#fileName {
+    overflow-wrap: anywhere;
+    text-align: left;
+    flex: 1;
+}
+
+.file-info button {
+    border: none;
+    background: transparent;
+    color: #e74c3c;
+    cursor: pointer;
+    font-size: 20px;
+}
+
+#convertButton {
+    width: 100%;
+    margin-top: 25px;
+    padding: 15px;
+    border: none;
+    border-radius: 7px;
+    background: #168a55;
+    color: white;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+#convertButton:hover:not(:disabled) {
+    background: #106d42;
+}
+
+#convertButton:disabled {
+    background: #a7cbb8;
+    cursor: not-allowed;
+}
+
+#statusMessage {
+    margin-top: 18px;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.success {
+    color: #168a55;
+}
+
+.error {
+    color: #dc3545;
+}
+
+.progress-container {
+    height: 7px;
+    background: #e5e7eb;
+    border-radius: 10px;
+    margin-top: 15px;
+    overflow: hidden;
+}
+
+.progress-bar {
+    height: 100%;
+    width: 0%;
+    background: #168a55;
+    transition: width 0.3s;
+}
+
+.features {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 25px;
+    margin-top: 35px;
+    color: #64748b;
+    font-size: 13px;
+}
+
+footer {
+    text-align: center;
+    color: #94a3b8;
+    margin-top: 35px;
+    font-size: 13px;
+}
+
+.hidden {
+    display: none !important;
+}
+
+@media(max-width: 600px) {
+    .converter-card {
+        padding: 30px 18px;
+    }
+
+    h1 {
+        font-size: 23px;
+    }
+
+    .features {
+        flex-direction: column;
+        gap: 12px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<header>
+    <div class="logo">PDF <span>→</span> EXCEL</div>
+    <p>Universal PDF to Excel Converter</p>
+</header>
+
+<main class="converter-card">
+
+    <div class="icon">📄</div>
+
+    <h1>Convert PDF to Excel</h1>
+
+    <p class="subtitle">
+        Extract tables and data from your PDF files
+        into editable Excel spreadsheets.
+    </p>
+
+    <div class="upload-area" id="uploadArea">
+
+        <input type="file" id="pdfFile" accept=".pdf,application/pdf">
+
+        <div class="upload-icon">☁️</div>
+
+        <h3>Drag & Drop your PDF here</h3>
+
+        <p>or</p>
+
+        <label for="pdfFile" class="browse-btn">
+            Browse PDF
+        </label>
+
+        <p class="file-limit">PDF files only</p>
+
+    </div>
+
+    <div id="fileInfo" class="file-info hidden">
+
+        <span>📄</span>
+
+        <span id="fileName"></span>
+
+        <button id="removeFile" type="button">✕</button>
+
+    </div>
+
+    <button id="convertButton" disabled>
+        Convert to Excel
+    </button>
+
+    <div id="statusMessage"></div>
+
+    <div class="progress-container hidden" id="progressContainer">
+        <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <div class="features">
+        <div>✓ Multiple tables</div>
+        <div>✓ Editable Excel</div>
+        <div>✓ Universal PDF support</div>
+    </div>
+
+</main>
+
+<footer>
+    © 2026 PDF to Excel Converter
+</footer>
+
+</div>
+
+<script>
+
+// BACKEND CONFIGURATION
+const BACKEND_URL = "http://localhost:8000";
+const API_ENDPOINT = "/api/convert";
+
+// ELEMENTS
+const pdfFile = document.getElementById("pdfFile");
+const uploadArea = document.getElementById("uploadArea");
+const convertButton = document.getElementById("convertButton");
+const fileInfo = document.getElementById("fileInfo");
+const fileName = document.getElementById("fileName");
+const removeFile = document.getElementById("removeFile");
+const statusMessage = document.getElementById("statusMessage");
+const progressContainer = document.getElementById("progressContainer");
+const progressBar = document.getElementById("progressBar");
+
+let selectedFile = null;
+
+// SELECT PDF
+function selectFile(file) {
+
+    if (!file) return;
+
+    if (
+        !file.name.toLowerCase().endsWith(".pdf") ||
+        (file.type && file.type !== "application/pdf")
+    ) {
+        showStatus("Please select a valid PDF file.", "error");
+        return;
+    }
+
+    selectedFile = file;
+
+    fileName.textContent = file.name;
+
+    fileInfo.classList.remove("hidden");
+
+    convertButton.disabled = false;
+
+    showStatus("", "");
+}
+
+// FILE INPUT
+pdfFile.addEventListener("change", function(e) {
+    selectFile(e.target.files[0]);
+});
+
+// DRAG AND DROP
+uploadArea.addEventListener("dragover", function(e) {
+    e.preventDefault();
+    uploadArea.classList.add("dragover");
+});
+
+uploadArea.addEventListener("dragleave", function() {
+    uploadArea.classList.remove("dragover");
+});
+
+uploadArea.addEventListener("drop", function(e) {
+
+    e.preventDefault();
+
+    uploadArea.classList.remove("dragover");
+
+    const file = e.dataTransfer.files[0];
+
+    selectFile(file);
+});
+
+// REMOVE FILE
+removeFile.addEventListener("click", function() {
+
+    selectedFile = null;
+
+    pdfFile.value = "";
+
+    fileInfo.classList.add("hidden");
+
+    convertButton.disabled = true;
+
+    showStatus("", "");
+
+});
+
+// STATUS MESSAGE
+function showStatus(message, type) {
+
+    statusMessage.textContent = message;
+
+    statusMessage.className = type;
+
+}
+
+// CONVERT PDF TO EXCEL
+convertButton.addEventListener("click", async function() {
+
+    if (!selectedFile) return;
+
+    const formData = new FormData();
+
+    formData.append("file", selectedFile);
+
+    convertButton.disabled = true;
+
+    convertButton.textContent = "Converting...";
+
+    progressContainer.classList.remove("hidden");
+
+    progressBar.style.width = "20%";
+
+    showStatus("Uploading PDF and extracting tables...", "");
+
+    try {
+
+        const response = await fetch(
+            BACKEND_URL + API_ENDPOINT,
+            {
+                method: "POST",
+                body: formData
+            }
+        );
+
+        progressBar.style.width = "75%";
+
+        if (!response.ok) {
+
+            let errorMessage = "Conversion failed.";
+
+            try {
+
+                const data = await response.json();
+
+                errorMessage =
+                    data.detail ||
+                    data.error ||
+                    errorMessage;
+
+            } catch {}
+
+            throw new Error(errorMessage);
+
+        }
+
+        const blob = await response.blob();
+
+        if (
+            !blob.size ||
+            (blob.type && !blob.type.includes("spreadsheet") &&
+             !blob.type.includes("excel") &&
+             !blob.type.includes("octet-stream"))
+        ) {
+            throw new Error("Server did not return a valid Excel file.");
+        }
+
+        progressBar.style.width = "90%";
+
+        const disposition = response.headers.get("Content-Disposition");
+
+        const match = disposition &&
+            disposition.match(/filename="?([^"]+)"?/i);
+
+        const downloadName = match
+            ? match[1]
+            : selectedFile.name.replace(/\.pdf$/i, ".xlsx");
+
+        const url = URL.createObjectURL(blob);
+
+        const link = document.createElement("a");
+
+        link.href = url;
+
+        link.download = downloadName;
+
+        document.body.appendChild(link);
+
+        link.click();
+
+        link.remove();
+
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+        progressBar.style.width = "100%";
+
+        showStatus(
+            "Excel file downloaded successfully!",
+            "success"
+        );
+
+    } catch (error) {
+
+        console.error("Conversion Error:", error);
+
+        showStatus(
+            error.message || "Unable to connect to backend.",
+            "error"
+        );
+
+    } finally {
+
+        convertButton.disabled = !selectedFile;
+
+        convertButton.textContent = "Convert to Excel";
+
+        setTimeout(function() {
+
+            progressContainer.classList.add("hidden");
+
+            progressBar.style.width = "0%";
+
+        }, 1500);
+
+    }
+
+});
+
+</script>
+
+</body>
+</html>

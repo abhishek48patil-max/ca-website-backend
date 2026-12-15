@@ -19,9 +19,7 @@ const {
 
 const app = express();
 
-// =====================================================
-// CORS CONFIGURATION
-// =====================================================
+
 
 const allowedOrigins = [
     "http://localhost:5500",
@@ -41,6 +39,7 @@ app.use(cors({
 
         // Allow requests without an Origin header
         // (for example, server-to-server requests).
+        // this section is used for login for more than one times. and also someone filled wrong password then also used it.
         if (!origin) {
             return callback(null, true);
         }
@@ -79,9 +78,7 @@ app.use(express.urlencoded({
     extended: true
 }));
 
-// =====================================================
-// RESEND EMAIL CONFIGURATION
-// =====================================================
+
 
 let resend = null;
 
@@ -99,9 +96,7 @@ if (process.env.RESEND_API_KEY) {
 
 }
 
-// =====================================================
-// HOME ROUTE
-// =====================================================
+
 
 app.get("/", (req, res) => {
 
@@ -112,9 +107,7 @@ app.get("/", (req, res) => {
 
 });
 
-// =====================================================
-// HEALTH CHECK
-// =====================================================
+
 
 app.get("/api/health", (req, res) => {
 
@@ -129,9 +122,7 @@ app.get("/api/health", (req, res) => {
 
 });
 
-// =====================================================
-// LOGIN
-// =====================================================
+
 
 app.post("/api/auth/login", async (req, res) => {
 
@@ -215,9 +206,7 @@ app.post("/api/auth/login", async (req, res) => {
 
 });
 
-// =====================================================
-// AUTHENTICATED USER
-// =====================================================
+
 
 app.get(
     "/api/auth/me",
@@ -253,9 +242,7 @@ app.get(
     }
 );
 
-// =====================================================
-// GET EMPLOYEES
-// =====================================================
+
 
 app.get(
     "/api/employees",
@@ -284,10 +271,7 @@ app.get(
 
     }
 );
-
-// =====================================================
-// CREATE EMPLOYEE
-// =====================================================
+   "we need to add some more details about this website, so user can understand easily our app and also feel comfartable whenever they will used our app in right direction"
 
 app.post(
     "/api/employees",
@@ -361,9 +345,7 @@ app.post(
     }
 );
 
-// =====================================================
-// GET WORKLOADS
-// =====================================================
+
 
 app.get(
     "/api/workload",
@@ -390,9 +372,7 @@ app.get(
     }
 );
 
-// =====================================================
-// CREATE WORKLOAD
-// =====================================================
+
 
 app.post(
     "/api/workload",
@@ -471,9 +451,7 @@ app.post(
     }
 );
 
-// =====================================================
-// UPDATE WORKLOAD
-// =====================================================
+
 
 app.put(
     "/api/workload/:id",
@@ -596,9 +574,7 @@ app.put(
     }
 );
 
-// =====================================================
-// DELETE WORKLOAD
-// =====================================================
+
 
 app.delete(
     "/api/workload/:id",
@@ -646,9 +622,7 @@ app.delete(
     }
 );
 
-// =====================================================
-// CREATE CONSULTATION + SEND EMAIL
-// =====================================================
+
 
 app.post("/api/consultations", async (req, res) => {
 
@@ -817,9 +791,7 @@ app.post("/api/consultations", async (req, res) => {
 
 });
 
-// =====================================================
-// GET CONSULTATIONS
-// =====================================================
+
 
 app.get(
     "/api/consultations",
@@ -847,9 +819,7 @@ app.get(
     }
 );
 
-// =====================================================
-// UPDATE CONSULTATION
-// =====================================================
+
 
 app.put(
     "/api/consultations/:id",
@@ -899,9 +869,7 @@ app.put(
     }
 );
 
-// =====================================================
-// GLOBAL ERROR HANDLER
-// =====================================================
+
 
 app.use((error, req, res, next) => {
 
@@ -923,9 +891,7 @@ app.use((error, req, res, next) => {
 
 });
 
-// =====================================================
-// START SERVER
-// =====================================================
+
 
 const PORT = process.env.PORT || 5000;
 
